@@ -7,6 +7,6 @@
     "server"
   ],
   "scripts": {
-    "build": "npm run build --prefix client && mv client/dist dist"
+    "build": "npm run build --prefix client && mv client/dist public"
   }
 }
