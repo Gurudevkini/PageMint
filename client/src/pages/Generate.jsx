@@ -37,7 +37,9 @@ function Generate() {
 
     useEffect(() => {
         if (!loading) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setPhaseIndex(0)
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setProgress(0)
             return
         }
