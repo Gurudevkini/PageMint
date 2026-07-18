@@ -17,7 +17,7 @@ const port=process.env.PORT || 5000
 app.use(express.json())
 app.use(cookieParser())
 const frontendUrl = process.env.FRONTEND_URL 
-    ? process.env.FRONTEND_URL.replace(/['"]/g, "").trim() 
+    ? process.env.FRONTEND_URL.replace(/['"]/g, "").trim().replace(/\/$/, "") 
     : "http://localhost:5173";
 
 const allowedOrigins = [
