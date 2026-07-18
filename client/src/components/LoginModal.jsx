@@ -12,10 +12,16 @@ const dispatch=useDispatch()
     const handleGoogleAuth=async ()=>{
         try {
             const result=await signInWithPopup(auth,provider)
+            
+            // Robust fallbacks for email, name, and avatar from Firebase providerData
+            const email = result.user.email || result.user.providerData?.[0]?.email || result.user.providerData?.find(p => p.email)?.email;
+            const name = result.user.displayName || result.user.providerData?.[0]?.displayName || "User";
+            const avatar = result.user.photoURL || result.user.providerData?.[0]?.photoURL;
+
             const {data}=await axios.post(`${serverUrl}/api/auth/google`,{
-                name:result.user.displayName,
-                email:result.user.email,
-                avatar:result.user.photoURL
+                name,
+                email,
+                avatar
             },{withCredentials:true})
             dispatch(setUserData(data))
             onClose()
