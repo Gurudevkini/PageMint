@@ -79,8 +79,8 @@ function Home() {
                 className='fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#040404]/60 border-b border-white/5'
             >
                 <div className='max-w-7xl mx-auto px-6 py-4 flex justify-between items-center'>
-                    <div className='flex items-center gap-2 cursor-pointer' onClick={() => navigate("/")}>
-                        <span className='w-6 h-6 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center font-bold text-black text-sm shadow-lg shadow-emerald-500/20'>P</span>
+                    <div className='flex items-center gap-2 cursor-pointer font-sans' onClick={() => navigate("/")}>
+                        <img src='/logo.png' alt='PageMint' className='w-7 h-7 object-contain rounded' />
                         <span className='text-xl font-bold bg-gradient-to-r from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent tracking-tight'>PageMint</span>
                     </div>
 
@@ -345,8 +345,8 @@ function Home() {
             {/* Footer */}
             <footer className='border-t border-white/5 bg-black/40 py-12 relative z-10 text-center'>
                 <div className='max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6'>
-                    <div className='flex items-center gap-2'>
-                        <span className='w-5 h-5 rounded-md bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center font-bold text-black text-xs'>P</span>
+                    <div className='flex items-center gap-2 font-sans'>
+                        <img src='/logo.png' alt='PageMint' className='w-5 h-5 object-contain rounded' />
                         <span className='font-extrabold tracking-tight text-white'>PageMint</span>
                     </div>
 

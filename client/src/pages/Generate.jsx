@@ -73,8 +73,8 @@ function Generate() {
                 <div className='max-w-7xl mx-auto px-6 h-16 flex items-center justify-between'>
                     <div className='flex items-center gap-4'>
                         <button className='p-2 rounded-lg hover:bg-white/10 transition cursor-pointer' onClick={() => navigate("/")}><ArrowLeft size={16} /></button>
-                        <div className='flex items-center gap-2 cursor-pointer' onClick={() => navigate("/")}>
-                            <span className='w-5 h-5 rounded-md bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center font-bold text-black text-xs shadow-md'>P</span>
+                        <div className='flex items-center gap-2 cursor-pointer font-sans' onClick={() => navigate("/")}>
+                            <img src='/logo.png' alt='PageMint' className='w-6 h-6 object-contain rounded' />
                             <span className='text-base font-bold bg-gradient-to-r from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent'>PageMint</span>
                         </div>
                     </div>
