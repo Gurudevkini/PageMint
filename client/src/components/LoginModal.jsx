@@ -27,7 +27,9 @@ const dispatch=useDispatch()
             onClose()
         } catch (error) {
             console.error("Auth error details:", error)
-            alert("Authentication failed! Please make sure your backend server is running and database is connected. Error: " + (error.response?.data?.message || error.message))
+            const sentEmail = result?.user?.email || result?.user?.providerData?.[0]?.email || "Not Found";
+            const sentName = result?.user?.displayName || "Not Found";
+            alert(`Authentication failed! Error: ${error.response?.data?.message || error.message}\n\n[Diagnostic Details]\nSent Email: "${sentEmail}"\nSent Name: "${sentName}"`);
         }
     }
     return (
