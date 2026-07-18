@@ -77,8 +77,7 @@ const transactionSchema = new mongoose.Schema({
     }
 }, { timestamps: true });
 
-transactionSchema.index({ razorpayOrderId: 1 });
-transactionSchema.index({ razorpayPaymentId: 1 });
+
 
 const Transaction = mongoose.model("Transaction", transactionSchema);
 export default Transaction;

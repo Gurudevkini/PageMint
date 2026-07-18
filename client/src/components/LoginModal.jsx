@@ -1,5 +1,6 @@
 import React from 'react'
 import { AnimatePresence, motion } from "motion/react"
+import { X } from 'lucide-react'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, provider } from '../firebase'
 import axios from "axios"
@@ -19,7 +20,8 @@ const dispatch=useDispatch()
             dispatch(setUserData(data))
             onClose()
         } catch (error) {
-            console.log(error)
+            console.error("Auth error details:", error)
+            alert("Authentication failed! Please make sure your backend server is running and database is connected. Error: " + (error.response?.data?.message || error.message))
         }
     }
     return (
@@ -54,25 +56,25 @@ const dispatch=useDispatch()
                             />
 
                             <button
-                                className='absolute top-5 right-5 z-20 text-zinc-400 hover:text-white transition text-lg'
+                                className='absolute top-5 right-5 z-20 p-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-400 hover:text-white hover:bg-white/10 transition cursor-pointer'
                                 onClick={onClose}
                             >
-                                X
+                                <X size={16} />
                             </button>
 
 
-                            <div className='relative px-8 pt-14 pb-10 text-center'>
-                                <h1 className='inline-block mb-6 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-zinc-300'> AI-powered website builder </h1>
-                                <h2 className='text-3xl font-semibold leading-tight mb-3 space-x-2'>
-                                    <span >Welcome to</span>
-                                    <span className='bg-linear-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent'>GenWeb.ai</span>
+                            <div className='relative px-8 pt-14 pb-10 text-center flex flex-col items-center'>
+                                <h1 className='inline-block mb-6 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-zinc-300 font-medium tracking-wide'> AI-powered website builder </h1>
+                                <h2 className='text-3xl font-bold leading-tight mb-3 tracking-tight'>
+                                    <span>Welcome to</span> <span className='bg-linear-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent font-extrabold'>PageMint</span>
                                 </h2>
+                                <p className='text-sm text-zinc-400 mb-8 max-w-xs leading-relaxed'>Sign in to start creating beautiful AI-generated websites.</p>
 
                                 <motion.button
                                     whileHover={{ scale: 1.04 }}
                                     whileTap={{ scale: 0.96 }}
                                     onClick={handleGoogleAuth}
-                                    className="group relative w-full h-13 rounded-xl bg-white text-black font-semibold shadow-xl overflow-hidden"
+                                    className="group relative w-full h-13 rounded-xl bg-white text-black font-semibold shadow-xl overflow-hidden cursor-pointer"
                                 >
 
                                     <div className='relative flex items-center justify-center gap-3'>

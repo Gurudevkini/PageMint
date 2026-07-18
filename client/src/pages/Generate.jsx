@@ -72,8 +72,11 @@ function Generate() {
             <div className='sticky top-0 z-40 backdrop-blur-xl bg-black/50 border-b border-white/10'>
                 <div className='max-w-7xl mx-auto px-6 h-16 flex items-center justify-between'>
                     <div className='flex items-center gap-4'>
-                        <button className='p-2 rounded-lg hover:bg-white/10 transition' onClick={() => navigate("/")}><ArrowLeft size={16} /></button>
-                        <h1 className='text-lg font-semibold'>Genweb<span className='text-zinc-400'>.ai</span></h1>
+                        <button className='p-2 rounded-lg hover:bg-white/10 transition cursor-pointer' onClick={() => navigate("/")}><ArrowLeft size={16} /></button>
+                        <div className='flex items-center gap-2 cursor-pointer' onClick={() => navigate("/")}>
+                            <span className='w-5 h-5 rounded-md bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center font-bold text-black text-xs shadow-md'>P</span>
+                            <span className='text-base font-bold bg-gradient-to-r from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent'>PageMint</span>
+                        </div>
                     </div>
 
                 </div>
@@ -85,24 +88,24 @@ function Generate() {
                     animate={{ opacity: 1, y: 0 }}
                     className="text-center mb-16"
                 >
-                    <h1 className='text-4xl md:text-5xl font-bold mb-5 leading-tight'>
+                    <h1 className='text-4xl md:text-5xl font-extrabold mb-5 leading-tight tracking-tight'>
                         Build Websites with
-                        <span className='block bg-linear-to-r from-white to-zinc-400 bg-clip-text text-transparent'>Real AI Power</span>
+                        <span className='block bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent font-black'>Real AI Power</span>
                     </h1>
-                    <p className='text-zinc-400 max-w-2xl mx-auto'>
-                        This process may take several minutes.
-                        genweb.ai focuses on quality, not shortcuts.
+                    <p className='text-zinc-400 max-w-2xl mx-auto text-sm md:text-base leading-relaxed'>
+                        This process may take several minutes. <br />
+                        PageMint focuses on quality, not shortcuts.
                     </p>
 
                 </motion.div>
                 <div className='mb-14'>
-                    <h1 className='text-xl font-semibold mb-2'>Describe your website</h1>
+                    <h1 className='text-xl font-bold mb-3 tracking-tight'>Describe your website</h1>
                     <div className='relative'>
                         <textarea
                             onChange={(e) => setPrompt(e.target.value)}
                             value={prompt}
-                            placeholder='Describe your website in detail...'
-                            className='w-full h-56 p-6 rounded-3xl bg-black/60 border border-white/10 outline-none resize-none text-sm leading-relaxed focus:ring-2 focus:ring-white/20'></textarea>
+                            placeholder='Describe your website in detail (e.g., "A modern portfolio for a photographer with dark mode, grid layout, and a contact form")...'
+                            className='w-full h-56 p-6 rounded-3xl bg-black/60 border border-white/5 outline-none resize-none text-sm leading-relaxed focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/30 transition duration-200'></textarea>
                     </div>
                     
 
@@ -115,9 +118,9 @@ function Generate() {
                         whileTap={{ scale: 0.96 }}
                         onClick={handleGenerateWebsite}
                         disabled={!prompt.trim() && loading}
-                        className={`px-14 py-4 rounded-2xl font-semibold text-lg ${prompt.trim() && !loading
-                            ? "bg-white text-black"
-                            : "bg-white/20 text-zinc-400 cursor-not-allowed"
+                        className={`px-14 py-4 rounded-2xl font-bold text-lg cursor-pointer transition ${prompt.trim() && !loading
+                            ? "bg-white text-black hover:bg-zinc-200"
+                            : "bg-white/5 text-zinc-500 border border-white/5 cursor-not-allowed"
                             }`}
                     >
                         Generate Website
@@ -136,9 +139,9 @@ function Generate() {
                             <span >{progress}%</span>
                         </div>
 
-                        <div className='h-2 w-full bg-white/10 rounded-full overflow-hidden'>
+                        <div className='h-2 w-full bg-white/5 border border-white/5 rounded-full overflow-hidden'>
                             <motion.div
-                                className="h-full bg-linear-to-r from-white to-zinc-300"
+                                className="h-full bg-gradient-to-r from-emerald-400 to-teal-400"
                                 animate={{ width: `${progress}%` }}
                                 transition={{ ease: "easeOut", duration: 0.8 }}
                             />
