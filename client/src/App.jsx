@@ -10,10 +10,12 @@ import LiveSite from './pages/LiveSite'
 import Pricing from './pages/Pricing'
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const serverUrl = import.meta.env.VITE_SERVER_URL || 
-  (window.location.hostname.endsWith("vercel.app") 
-    ? "https://pagemint.onrender.com" 
-    : "http://localhost:8000")
+const rawUrl = import.meta.env.VITE_SERVER_URL;
+export const serverUrl = (rawUrl && rawUrl !== "http://localhost:8000") 
+  ? rawUrl 
+  : (window.location.hostname.endsWith("vercel.app") 
+      ? "https://pagemint.onrender.com" 
+      : "http://localhost:8000");
 function App() {
   useGetCurrentUser()
   const {userData}=useSelector(state=>state.user)
