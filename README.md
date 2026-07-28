@@ -107,31 +107,212 @@ PageMint implements multiple security controls to protect user data and financia
 
 ## System Architecture
 
-The diagram below illustrates how PageMint processes requests, validates authentication, coordinates with AI models, and logs payment actions.
+PageMint is designed as a decoupled, multi-tier full-stack application built for high responsiveness, secure authentication, real-time AI code generation, and financial transaction safety.
+
+### High-Level System Topology
+
+The diagram below illustrates the end-to-end architecture, showing interactions between the React client, Express API server, MongoDB Atlas database, and third-party cloud services.
 
 ```mermaid
-flowchart TD
-    subgraph Client [React Frontend]
-        UI[User Interface / Monaco Editor]
-        Auth[Firebase Google Auth]
-        Pay[Razorpay Checkout SDK]
+flowchart TB
+    subgraph ClientLayer ["Client Layer (React 19 Frontend)"]
+        direction TB
+        UI["User Interface Components<br/>(React Router v7 / Tailwind v4)"]
+        Redux["Redux Toolkit Store<br/>(User, Website & Editor State)"]
+        Monaco["Monaco Code Editor<br/>(Live Preview & Code Workbench)"]
+        FirebaseSDK["Firebase Auth Web SDK<br/>(Google OAuth Client)"]
+        RazorpaySDK["Razorpay Checkout SDK<br/>(Payment Modal Handler)"]
     end
 
-    subgraph Server [Express Backend]
-        API[API Router]
-        AuthM[isAuth JWT Middleware]
-        AIEngine[AI Generation via OpenRouter]
-        DB[(MongoDB Atlas)]
+    subgraph MiddlewareLayer ["Security & Middleware Layer"]
+        CORS["Dynamic CORS Middleware<br/>(Multi-Origin & Vercel Subdomains)"]
+        AuthMW["isAuth Middleware<br/>(HTTP-Only JWT Cookie Verification)"]
+        WebhookMW["Webhook Signature Middleware<br/>(HMAC-SHA256 Razorpay Verifier)"]
     end
 
-    Auth -->|1. Authenticate & Obtain ID Token| UI
-    UI -->|2. Send Google ID / Get Session Cookie| AuthM
-    UI -->|3. POST /api/website/generate| AuthM
-    AuthM -->|Validate JWT Cookie| API
-    API -->|4. Request AI Layout | AIEngine
-    AIEngine -->|5. Save Website Code & Deduct Credits| DB
-    Pay -->|6. Purchase Credits| DB
+    subgraph ServerLayer ["Server Layer (Express Backend API)"]
+        direction TB
+        AuthCtrl["Auth Controller<br/>(Google Token Exchange & Session JWT)"]
+        UserCtrl["User Controller<br/>(Profile & Credit Management)"]
+        WebsiteCtrl["Website Controller<br/>(AI Engine & Prompt Processing)"]
+        PaymentCtrl["Payment & Webhook Controller<br/>(Order Creation & Verification)"]
+    end
+
+    subgraph DataLayer ["Data Persistence Layer (MongoDB Atlas)"]
+        UserDB[("Users Collection<br/>- Profile, Credits, Auth Info")]
+        WebsiteDB[("Websites Collection<br/>- Generated Code, Prompts, Slugs")]
+        TxDB[("Transactions Collection<br/>- Order IDs, Payment Audit Logs")]
+    end
+
+    subgraph ExternalServices ["External Cloud Services"]
+        OpenRouter["OpenRouter AI API<br/>(LLM Website Code Compiler)"]
+        FirebaseAuth["Firebase Auth Service<br/>(Google OAuth IdP)"]
+        RazorpayGateway["Razorpay Payment Gateway<br/>(Payment Processing & Webhooks)"]
+    end
+
+    %% Client Internal Connections
+    UI --> Redux
+    UI --> Monaco
+    UI --> FirebaseSDK
+    UI --> RazorpaySDK
+
+    %% Client to Server API Flow
+    FirebaseSDK -->|"1. Google ID Token"| AuthCtrl
+    AuthCtrl -->|"2. Issue HTTP-Only JWT Cookie"| UI
+    UI -->|"3. Authenticated Requests"| AuthMW
+    AuthMW --> CORS
+    CORS --> WebsiteCtrl
+    CORS --> UserCtrl
+    CORS --> PaymentCtrl
+
+    %% Server to Database Flow
+    UserCtrl <-->|"Read/Update Profile & Credits"| UserDB
+    WebsiteCtrl <-->|"Save & Fetch Website Code"| WebsiteDB
+    PaymentCtrl <-->|"Record Payments & Credits"| TxDB
+    PaymentCtrl <-->|"Verify User Balance"| UserDB
+
+    %% Server to External Services
+    WebsiteCtrl -->|"4. Send System & User Prompts"| OpenRouter
+    OpenRouter -->|"5. Return Generated HTML/CSS"| WebsiteCtrl
+    FirebaseSDK <-->|"Identity Assertion"| FirebaseAuth
+    RazorpaySDK <-->|"Initiate Checkout"| RazorpayGateway
+    RazorpayGateway -->|"6. Signed Webhook Event"| WebhookMW
+    WebhookMW --> PaymentCtrl
 ```
+
+---
+
+### Component Breakdown
+
+#### 1. Frontend Tier (React Client)
+* **Framework & Routing**: React 19 single-page application powered by Vite and React Router v7 for fast navigation and hot-reloading.
+* **State Management**: Redux Toolkit orchestrates global states including authenticated user profile, remaining credit balance, active website code, and editor UI states.
+* **Monaco Code Workbench**: Integrates `@monaco-editor/react` to provide users with a full-featured code editor for inspecting, copying, and live-editing generated HTML/CSS output.
+* **Third-Party Client SDKs**: Firebase Web SDK manages Google social sign-in; Razorpay Checkout SDK mounts client-side payment modals.
+
+#### 2. Backend Tier (Express Server)
+* **API Framework**: Express.js running on Node.js, providing RESTful endpoints for authentication, website lifecycle operations, credit querying, and billing.
+* **JWT Session Handler**: Manages session state via signed JWT tokens stored in HTTP-Only cookies to protect against XSS vulnerabilities.
+* **AI Code Generation Engine**: Sanitizes prompt inputs, builds context-aware system instructions, communicates with OpenRouter APIs, parses structured HTML/CSS outputs, and manages user credit deductions.
+* **Payment Service**: Interfaces with Razorpay API to create checkout orders, verify cryptographic payment signatures, and update user credit balances with transactional safety.
+
+#### 3. Data Tier (MongoDB Atlas)
+* **Users Model**: Stores Google Auth metadata, user email, profile photo, current credit balance, and creation timestamps.
+* **Websites Model**: Holds generated HTML/CSS code documents, prompt modification history, user ownership references, and unique deployment slugs for public access.
+* **Transactions Model**: Audits payment transactions, recording Razorpay order IDs, payment signatures, purchased credit amounts, and transaction status (`created`, `success`, `failed`).
+
+---
+
+### Key System Data Flows
+
+#### 1. AI Website Generation Pipeline
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Frontend as React Client / Monaco
+    participant Backend as Express Server
+    participant AuthMW as isAuth Middleware
+    participant OpenRouter as OpenRouter AI API
+    participant DB as MongoDB Atlas
+
+    User->>Frontend: Submit Website Prompt (e.g. "Portfolio for Designer")
+    Frontend->>Backend: POST /api/website/generate (with Session Cookie)
+    Backend->>AuthMW: Validate JWT Cookie
+    AuthMW-->>Backend: Token Valid (User ID)
+    Backend->>DB: Check User Credit Balance
+    alt Insufficient Credits
+        DB-->>Backend: Balance < 1 Credit
+        Backend-->>Frontend: 403 Forbidden (Insufficient Credits)
+        Frontend-->>User: Display Purchase Credits Modal
+    else Sufficient Credits
+        DB-->>Backend: Credit Balance OK
+        Backend->>OpenRouter: Send Prompt + HTML/CSS System Prompt
+        OpenRouter-->>Backend: Return Compiled HTML/CSS Template
+        Backend->>DB: Save Website Record & Deduct 1 Credit
+        DB-->>Backend: Saved Successfully
+        Backend-->>Frontend: Return Website Data & Updated Credits
+        Frontend->>Monaco: Load Generated Code into Editor & Live Preview
+        Frontend-->>User: Render Website Preview
+    end
+```
+
+#### 2. Authentication & Session Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Firebase as Firebase Google Auth
+    participant Frontend as React Client
+    participant Server as Express Backend
+    participant DB as MongoDB Atlas
+
+    User->>Frontend: Click "Sign in with Google"
+    Frontend->>Firebase: Trigger Google OAuth Popup
+    Firebase-->>Frontend: Return Google User Credentials & ID Token
+    Frontend->>Server: POST /api/auth/google (Google User Info)
+    Server->>DB: Find or Create User Record
+    DB-->>Server: User Profile Object
+    Server->>Server: Generate Signed JWT Session Token
+    Server-->>Frontend: Set HTTP-Only Cookie + Return User Data
+    Frontend->>Frontend: Dispatch User Login to Redux Store
+```
+
+#### 3. Payment & Credit Replenishment Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Frontend as React Client (Razorpay SDK)
+    participant Server as Express Server
+    participant Razorpay as Razorpay API Gateway
+    participant DB as MongoDB Atlas
+
+    User->>Frontend: Select Credit Plan & Click Buy
+    Frontend->>Server: POST /api/payment/create-order
+    Server->>Razorpay: Create Order (Amount, Currency)
+    Razorpay-->>Server: Order Object (order_id)
+    Server-->>Frontend: Return order_id & Razorpay Key ID
+    Frontend->>Razorpay: Open Razorpay Checkout Modal
+    User->>Razorpay: Complete Payment Entry
+    Razorpay-->>Frontend: Payment Success (payment_id, signature)
+    
+    par Option A: Client Verification
+        Frontend->>Server: POST /api/payment/verify
+        Server->>Server: Verify HMAC-SHA256 Signature
+        Server->>DB: Add Credits to User & Create Transaction Record
+        Server-->>Frontend: Payment Success + Updated Credit Balance
+    and Option B: Webhook Verification
+        Razorpay->>Server: POST /api/payment/webhook (Signed Payload)
+        Server->>Server: Validate Webhook HMAC Signature
+        Server->>DB: Ensure Credit Awarded & Transaction Logged
+    end
+    Frontend->>Frontend: Update Redux Credit Balance & Show Success Toast
+```
+
+---
+
+### Security Architecture
+
+* **HTTP-Only Cookie Protection**: Authentication tokens are transmitted in HTTP-only, secure, `SameSite=None` cookies, preventing client-side script access and mitigating XSS risks.
+* **Cryptographic Signature Validation**: Razorpay payment verifications and webhook payloads are validated using server-side HMAC-SHA256 hashes to guarantee data authenticity and prevent replay or tampering attacks.
+* **Dynamic Multi-Origin CORS Guard**: Dynamic origin verification permits access from authorized local environments and production dynamic subdomains (`*.vercel.app`), blocking unauthorized cross-origin requests.
+* **Credit Safeguards**: Server enforces credit checks prior to firing upstream AI API calls, preventing credit abuse or unauthenticated prompt submissions.
+
+---
+
+### Deployment & Infrastructure Architecture
+
+| Layer | Host / Platform | Infrastructure Description |
+| :--- | :--- | :--- |
+| **Frontend** | **Vercel** | Edge CDN deployment with automated CI/CD build pipelines and SPA rewrites (`vercel.json`). |
+| **Backend** | **Render** | Node.js container instance running Express API server with environment secret management. |
+| **Database** | **MongoDB Atlas** | Fully managed multi-region cloud database cluster with encrypted storage and automated backups. |
+| **AI Provider** | **OpenRouter** | Cloud AI API router routing requests to high-performance LLM models for code generation. |
+| **Payments** | **Razorpay** | Payment Gateway infrastructure handling PCI-DSS compliant transactions and webhooks. |
 
 ---
 
