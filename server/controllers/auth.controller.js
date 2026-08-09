@@ -14,12 +14,13 @@ try {
     }
     const token=await jwt.sign({id:user._id},process.env.JWT_SECRET,{expiresIn:"7d"})
 
-    const isLocalhost = req.headers.origin && req.headers.origin.includes("localhost");
+    // Check if the current backend is running in production or if it's a cross-origin request
+    const isProd = process.env.NODE_ENV === "production" || (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes("localhost"));
 
     res.cookie("token",token,{
         httpOnly:true,
-        secure: !isLocalhost,
-        sameSite: isLocalhost ? "lax" : "none",
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
         maxAge:7*24*60*60*1000
     })
 
@@ -33,12 +34,12 @@ try {
 
 export const logOut=async (req,res)=>{
 try {
-     const isLocalhost = req.headers.origin && req.headers.origin.includes("localhost");
+     const isProd = process.env.NODE_ENV === "production" || (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes("localhost"));
 
      res.clearCookie("token",{
         httpOnly:true,
-        secure: !isLocalhost,
-        sameSite: isLocalhost ? "lax" : "none"
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax"
     })
 
     return res.status(200).json({message :"log out successfully"})

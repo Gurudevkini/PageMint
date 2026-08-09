@@ -5,11 +5,15 @@ import { signInWithPopup } from 'firebase/auth'
 import { auth, provider } from '../firebase'
 import axios from "axios"
 import { serverUrl } from '../App'
+import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { setUserData } from '../redux/userSlice'
 function LoginModal({ open, onClose }) {
+const [isLoading, setIsLoading] = useState(false)
 const dispatch=useDispatch()
     const handleGoogleAuth=async ()=>{
+        if (isLoading) return;
+        setIsLoading(true);
         try {
             const result=await signInWithPopup(auth,provider)
             
@@ -27,11 +31,34 @@ const dispatch=useDispatch()
             onClose()
         } catch (error) {
             console.error("Auth error details:", error)
-            const sentEmail = result?.user?.email || result?.user?.providerData?.[0]?.email || "Not Found";
-            const sentName = result?.user?.displayName || "Not Found";
-            alert(`Authentication failed! Error: ${error.response?.data?.message || error.message}\n\n[Diagnostic Details]\nSent Email: "${sentEmail}"\nSent Name: "${sentName}"`);
+            if (error.code === 'auth/popup-closed-by-user') {
+                return; // Silently ignore if user just closed the popup
+            }
+            alert(`Authentication failed! Error: ${error.response?.data?.message || error.message}`);
+        } finally {
+            setIsLoading(false);
         }
     }
+
+    const handleBypassAuth = async () => {
+        if (isLoading) return;
+        setIsLoading(true);
+        try {
+            const {data} = await axios.post(`${serverUrl}/api/auth/google`,{
+                name: "Test User",
+                email: "test@example.com",
+                avatar: "https://ui-avatars.com/api/?name=Test+User"
+            },{withCredentials:true})
+            dispatch(setUserData(data))
+            onClose()
+        } catch (error) {
+            console.error("Bypass Auth error:", error)
+            alert(`Bypass Auth failed! Error: ${error.response?.data?.message || error.message}`);
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
     return (
         <AnimatePresence>
             {open &&
@@ -79,18 +106,35 @@ const dispatch=useDispatch()
                                 <p className='text-sm text-zinc-400 mb-8 max-w-xs leading-relaxed'>Sign in to start creating beautiful AI-generated websites.</p>
 
                                 <motion.button
-                                    whileHover={{ scale: 1.04 }}
-                                    whileTap={{ scale: 0.96 }}
+                                    whileHover={!isLoading ? { scale: 1.04 } : {}}
+                                    whileTap={!isLoading ? { scale: 0.96 } : {}}
                                     onClick={handleGoogleAuth}
-                                    className="group relative w-full h-13 rounded-xl bg-white text-black font-semibold shadow-xl overflow-hidden cursor-pointer"
+                                    disabled={isLoading}
+                                    className={`group relative w-full h-13 rounded-xl bg-white text-black font-semibold shadow-xl overflow-hidden ${isLoading ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                                 >
 
                                     <div className='relative flex items-center justify-center gap-3'>
-                                        <img src="https://www.svgrepo.com/show/303108/google-icon-logo.svg" alt="" className='h-5 w-5' />
-                                        Continue with Google
+                                        {isLoading ? (
+                                            <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
+                                        ) : (
+                                            <img src="https://www.svgrepo.com/show/303108/google-icon-logo.svg" alt="" className='h-5 w-5' />
+                                        )}
+                                        {isLoading ? 'Signing in...' : 'Continue with Google'}
                                     </div>
 
                                 </motion.button>
+
+                                {process.env.NODE_ENV === 'development' && (
+                                    <motion.button
+                                        whileHover={!isLoading ? { scale: 1.04 } : {}}
+                                        whileTap={!isLoading ? { scale: 0.96 } : {}}
+                                        onClick={handleBypassAuth}
+                                        disabled={isLoading}
+                                        className={`mt-4 group relative w-full h-13 rounded-xl bg-emerald-500/10 text-emerald-400 font-semibold shadow-xl overflow-hidden border border-emerald-500/20 ${isLoading ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:bg-emerald-500/20'}`}
+                                    >
+                                        Bypass Login (Dev Mode)
+                                    </motion.button>
+                                )}
 
                                 <div className='flex items-center gap-4 my-10'>
                                     <div className='h-px flex-1 bg-white/10' />
