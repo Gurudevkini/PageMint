@@ -18,7 +18,7 @@ const dispatch=useDispatch()
             const result=await signInWithPopup(auth,provider)
             
             // Robust fallbacks for email, name, and avatar from Firebase providerData
-            const email = result.user.email || result.user.providerData?.[0]?.email || result.user.providerData?.find(p => p.email)?.email;
+            const email = result.user.email || result.user.providerData?.[0]?.email || result.user.providerData?.find(p => p.email)?.email || `${result.user.uid}@no-email.google.com`;
             const name = result.user.displayName || result.user.providerData?.[0]?.displayName || "User";
             const avatar = result.user.photoURL || result.user.providerData?.[0]?.photoURL;
 
