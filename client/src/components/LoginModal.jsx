@@ -124,7 +124,7 @@ const dispatch=useDispatch()
 
                                 </motion.button>
 
-                                {process.env.NODE_ENV === 'development' && (
+                                {import.meta.env.DEV && (
                                     <motion.button
                                         whileHover={!isLoading ? { scale: 1.04 } : {}}
                                         whileTap={!isLoading ? { scale: 0.96 } : {}}

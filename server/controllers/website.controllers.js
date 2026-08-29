@@ -181,7 +181,7 @@ export const generateWebsite = async (req, res) => {
 
         }
 
-        if (!parsed.code) {
+        if (!parsed || !parsed.code) {
             console.log("ai returned invalid response", raw)
             return res.status(400).json({ message: "ai returned invalid response" })
         }
@@ -287,7 +287,7 @@ RETURN RAW JSON ONLY:
 
         }
 
-        if (!parsed.code) {
+        if (!parsed || !parsed.code) {
             console.log("ai returned invalid response", raw)
             return res.status(400).json({ message: "ai returned invalid response" })
         }

@@ -4,7 +4,7 @@ import extractJson from "../utils/extractJson.js"
 export const getCurrentUser=async (req,res)=>{
     try {
         if(!req.user){
-            return res.json({user:null})
+            return res.status(401).json({message:"not authenticated"})
         }
         return res.json(req.user)
     } catch (error) {
