@@ -38,7 +38,7 @@ function Dashboard() {
                 setLoading(false)
             } catch (error) {
                 console.log(error)
-                setError(error.response.data.message)
+                setError(error?.response?.data?.message || "Something went wrong")
                 setLoading(false)
             }
         }
@@ -115,7 +115,7 @@ function Dashboard() {
                                 className="rounded-2xl bg-white/[0.02] border border-white/5 overflow-hidden hover:bg-white/[0.04] hover:border-white/10 transition duration-300 flex flex-col group shadow-lg"
                             >
                                 <div className='relative h-40 bg-black cursor-pointer'  onClick={()=>navigate(`/editor/${w._id}`)}>
-                                    <iframe srcDoc={w.latestCode} className='absolute inset-0 w-[140%] h-[140%] scale-[0.72] origin-top-left pointer-events-none bg-white' />
+                                    <iframe srcDoc={w.latestCode} sandbox="allow-scripts" className='absolute inset-0 w-[140%] h-[140%] scale-[0.72] origin-top-left pointer-events-none bg-white' />
                                     <div className='absolute inset-0 bg-black/30' />
                                 </div>
 

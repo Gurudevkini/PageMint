@@ -76,7 +76,7 @@ function WebsiteEditor() {
                 setMessages(result.data.conversation)
             } catch (error) {
                 console.log(error)
-                setError(error.response.data.message)
+                setError(error?.response?.data?.message || "Something went wrong")
             }
         }
         handleGetWebsite()

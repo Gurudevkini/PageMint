@@ -30,7 +30,7 @@ function Generate() {
             navigate(`/editor/${result.data.websiteId}`)
         } catch (error) {
             setLoading(false)
-            setError(error.response.data.message || "something went wrong")
+            setError(error?.response?.data?.message || "Something went wrong")
             console.log(error)
         }
     }
@@ -119,7 +119,7 @@ function Generate() {
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.96 }}
                         onClick={handleGenerateWebsite}
-                        disabled={!prompt.trim() && loading}
+                        disabled={!prompt.trim() || loading}
                         className={`px-14 py-4 rounded-2xl font-bold text-lg cursor-pointer transition ${prompt.trim() && !loading
                             ? "bg-white text-black hover:bg-zinc-200"
                             : "bg-white/5 text-zinc-500 border border-white/5 cursor-not-allowed"
