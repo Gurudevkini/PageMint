@@ -24,7 +24,9 @@ const parseOrigins = (value) =>
 
 const isProduction =
     process.env.NODE_ENV === "production" ||
-    (Boolean(process.env.FRONTEND_URL) && !process.env.FRONTEND_URL.includes("localhost"));
+    (process.env.NODE_ENV !== "development" &&
+        Boolean(process.env.FRONTEND_URL) &&
+        !process.env.FRONTEND_URL.includes("localhost"));
 
 const configuredOrigins = [
     ...parseOrigins(process.env.FRONTEND_URL),

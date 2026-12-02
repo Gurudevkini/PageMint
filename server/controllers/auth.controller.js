@@ -5,7 +5,9 @@ import { verifyFirebaseIdToken } from "../config/firebaseAdmin.js";
 function isProductionEnv() {
     return (
         process.env.NODE_ENV === "production" ||
-        (Boolean(process.env.FRONTEND_URL) && !process.env.FRONTEND_URL.includes("localhost"))
+        (process.env.NODE_ENV !== "development" &&
+            Boolean(process.env.FRONTEND_URL) &&
+            !process.env.FRONTEND_URL.includes("localhost"))
     );
 }
 
