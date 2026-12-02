@@ -30,7 +30,9 @@ export default function useRazorpay() {
             );
             return response.data;
         } catch (err) {
-            if (retries > 0) {
+            const status = err.response?.status;
+            const shouldRetry = !status || status >= 500;
+            if (shouldRetry && retries > 0) {
                 console.warn(`Verification failed, retrying in ${delay}ms... (${retries} retries left)`);
                 await new Promise((resolve) => setTimeout(resolve, delay));
                 return verifyWithRetry(payload, retries - 1, delay * 2);

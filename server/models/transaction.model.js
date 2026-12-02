@@ -61,8 +61,14 @@ const transactionSchema = new mongoose.Schema({
     },
     transactionStatus: {
         type: String,
-        enum: ["pending", "success", "failed", "refunded"],
+        enum: ["pending", "success", "failed", "refund_pending", "refunded"],
         default: "pending"
+    },
+    refundId: {
+        type: String
+    },
+    refundedAt: {
+        type: Date
     },
     subscriptionPlan: {
         type: String,

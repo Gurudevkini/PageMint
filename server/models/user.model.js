@@ -25,7 +25,7 @@ const userSchema=new mongoose.Schema({
     },
     subscriptionStatus:{
         type:String,
-        enum:["FREE","PRO","EXPIRED","CANCELLED"],
+        enum:["FREE","PRO","ENTERPRISE","EXPIRED","CANCELLED"],
         default:"FREE"
     },
     subscriptionStart:{
