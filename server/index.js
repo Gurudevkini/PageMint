@@ -16,20 +16,32 @@ app.post("/api/payment/webhook",express.raw({type:"application/json"}),razorpayW
 const port=process.env.PORT || 5000
 app.use(express.json())
 app.use(cookieParser())
-const frontendUrl = process.env.FRONTEND_URL 
-    ? process.env.FRONTEND_URL.replace(/['"]/g, "").trim().replace(/\/$/, "") 
-    : "http://localhost:5173";
+const parseOrigins = (value) =>
+    (value || "")
+        .split(",")
+        .map((origin) => origin.replace(/['"]/g, "").trim().replace(/\/$/, ""))
+        .filter(Boolean);
 
-const allowedOrigins = [
-    frontendUrl,
-    "http://localhost:5173",
-    "http://localhost:5174"
+const isProduction =
+    process.env.NODE_ENV === "production" ||
+    (Boolean(process.env.FRONTEND_URL) && !process.env.FRONTEND_URL.includes("localhost"));
+
+const configuredOrigins = [
+    ...parseOrigins(process.env.FRONTEND_URL),
+    ...parseOrigins(process.env.ALLOWED_ORIGINS),
 ];
+
+const devOrigins = isProduction
+    ? []
+    : ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"];
+
+const allowedOrigins = new Set([...configuredOrigins, ...devOrigins]);
+const localhostOriginPattern = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 app.use(cors({
     origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (allowedOrigins.indexOf(origin) !== -1 || origin.startsWith("http://localhost:") || origin.endsWith(".vercel.app")) {
+        if (allowedOrigins.has(origin) || (!isProduction && localhostOriginPattern.test(origin))) {
             return callback(null, true);
         }
         return callback(new Error("Not allowed by CORS"));
@@ -40,6 +52,13 @@ app.use("/api/auth",authRouter)
 app.use("/api/user",userRouter)
 app.use("/api/website",websiteRouter)
 app.use("/api/payment",paymentRouter)
+
+app.use((err, req, res, next) => {
+    if (err?.message === "Not allowed by CORS") {
+        return res.status(403).json({ message: "Not allowed by CORS" });
+    }
+    return next(err);
+});
 
 
 app.listen(port,()=>{

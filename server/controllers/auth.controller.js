@@ -1,49 +1,89 @@
-import User from "../models/user.model.js"
-import jwt from "jsonwebtoken"
-export const googleAuth=async (req,res)=>{
-try {
-    const {name,email,avatar}=req.body
-    if(!email){
-        return res.status(400).json({
-            message:"email is required"
-        })
-    }
-    let user=await User.findOne({email})
-    if(!user){
-      user=await User.create({name,email,avatar})
-    }
-    const token=await jwt.sign({id:user._id},process.env.JWT_SECRET,{expiresIn:"7d"})
+import User from "../models/user.model.js";
+import jwt from "jsonwebtoken";
+import { verifyFirebaseIdToken } from "../config/firebaseAdmin.js";
 
-    // Check if the current backend is running in production or if it's a cross-origin request
-    const isProd = process.env.NODE_ENV === "production" || (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes("localhost"));
+function isProductionEnv() {
+    return (
+        process.env.NODE_ENV === "production" ||
+        (Boolean(process.env.FRONTEND_URL) && !process.env.FRONTEND_URL.includes("localhost"))
+    );
+}
 
-    res.cookie("token",token,{
-        httpOnly:true,
-        secure: isProd,
+function getAuthCookieOptions() {
+    const isProd = isProductionEnv();
+    return {
+        httpOnly: true,
+        secure: Boolean(isProd),
         sameSite: isProd ? "none" : "lax",
-        maxAge:7*24*60*60*1000
-    })
-
-    return res.status(200).json(user)
-} catch (error) {
-    
-    return res.status(500).json({message:`google auth error ${error}`})
-}
+    };
 }
 
+export const googleAuth = async (req, res) => {
+    try {
+        const bearerHeader = req.headers.authorization;
+        const bearerToken =
+            typeof bearerHeader === "string" && bearerHeader.startsWith("Bearer ")
+                ? bearerHeader.slice(7).trim()
+                : null;
+        const idToken =
+            typeof req.body?.idToken === "string" && req.body.idToken.trim()
+                ? req.body.idToken.trim()
+                : bearerToken;
 
-export const logOut=async (req,res)=>{
-try {
-     const isProd = process.env.NODE_ENV === "production" || (process.env.FRONTEND_URL && !process.env.FRONTEND_URL.includes("localhost"));
+        if (!idToken) {
+            return res.status(400).json({ message: "Firebase ID token is required" });
+        }
 
-     res.clearCookie("token",{
-        httpOnly:true,
-        secure: isProd,
-        sameSite: isProd ? "none" : "lax"
-    })
+        let decodedToken;
+        try {
+            decodedToken = await verifyFirebaseIdToken(idToken);
+        } catch (verifyError) {
+            if (verifyError.code === "FIREBASE_NOT_CONFIGURED") {
+                console.error("Firebase Admin configuration error:", verifyError.message);
+                return res.status(500).json({ message: "Authentication service is not configured" });
+            }
+            console.warn("Firebase ID token verification failed:", verifyError.code || verifyError.message);
+            return res.status(401).json({ message: "Invalid or expired Firebase ID token" });
+        }
 
-    return res.status(200).json({message :"log out successfully"})
-} catch (error) {
-    return res.status(500).json({message:`log out error ${error}`})
-}
-}
+        const email = decodedToken.email;
+        if (!email || decodedToken.email_verified === false) {
+            return res.status(401).json({ message: "Verified email is required" });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET environment variable is missing");
+            return res.status(500).json({ message: "Authentication service is not configured" });
+        }
+
+        const name = decodedToken.name || email.split("@")[0] || "User";
+        const avatar = decodedToken.picture;
+
+        let user = await User.findOne({ email });
+        if (!user) {
+            user = await User.create({ name, email, avatar });
+        }
+
+        const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+
+        res.cookie("token", token, {
+            ...getAuthCookieOptions(),
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+
+        return res.status(200).json(user);
+    } catch (error) {
+        console.error("Google auth error:", error);
+        return res.status(500).json({ message: "Authentication failed" });
+    }
+};
+
+export const logOut = async (req, res) => {
+    try {
+        res.clearCookie("token", getAuthCookieOptions());
+        return res.status(200).json({ message: "log out successfully" });
+    } catch (error) {
+        console.error("Logout error:", error);
+        return res.status(500).json({ message: "Logout failed" });
+    }
+};

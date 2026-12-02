@@ -16,16 +16,10 @@ const dispatch=useDispatch()
         setIsLoading(true);
         try {
             const result=await signInWithPopup(auth,provider)
-            
-            // Robust fallbacks for email, name, and avatar from Firebase providerData
-            const email = result.user.email || result.user.providerData?.[0]?.email || result.user.providerData?.find(p => p.email)?.email || `${result.user.uid}@no-email.google.com`;
-            const name = result.user.displayName || result.user.providerData?.[0]?.displayName || "User";
-            const avatar = result.user.photoURL || result.user.providerData?.[0]?.photoURL;
+            const idToken=await result.user.getIdToken()
 
             const {data}=await axios.post(`${serverUrl}/api/auth/google`,{
-                name,
-                email,
-                avatar
+                idToken
             },{withCredentials:true})
             dispatch(setUserData(data))
             onClose()
@@ -35,25 +29,6 @@ const dispatch=useDispatch()
                 return; // Silently ignore if user just closed the popup
             }
             alert(`Authentication failed! Error: ${error.response?.data?.message || error.message}`);
-        } finally {
-            setIsLoading(false);
-        }
-    }
-
-    const handleBypassAuth = async () => {
-        if (isLoading) return;
-        setIsLoading(true);
-        try {
-            const {data} = await axios.post(`${serverUrl}/api/auth/google`,{
-                name: "Test User",
-                email: "test@example.com",
-                avatar: "https://ui-avatars.com/api/?name=Test+User"
-            },{withCredentials:true})
-            dispatch(setUserData(data))
-            onClose()
-        } catch (error) {
-            console.error("Bypass Auth error:", error)
-            alert(`Bypass Auth failed! Error: ${error.response?.data?.message || error.message}`);
         } finally {
             setIsLoading(false);
         }
@@ -123,18 +98,6 @@ const dispatch=useDispatch()
                                     </div>
 
                                 </motion.button>
-
-                                {import.meta.env.DEV && (
-                                    <motion.button
-                                        whileHover={!isLoading ? { scale: 1.04 } : {}}
-                                        whileTap={!isLoading ? { scale: 0.96 } : {}}
-                                        onClick={handleBypassAuth}
-                                        disabled={isLoading}
-                                        className={`mt-4 group relative w-full h-13 rounded-xl bg-emerald-500/10 text-emerald-400 font-semibold shadow-xl overflow-hidden border border-emerald-500/20 ${isLoading ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:bg-emerald-500/20'}`}
-                                    >
-                                        Bypass Login (Dev Mode)
-                                    </motion.button>
-                                )}
 
                                 <div className='flex items-center gap-4 my-10'>
                                     <div className='h-px flex-1 bg-white/10' />
