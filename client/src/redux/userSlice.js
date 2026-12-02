@@ -8,10 +8,15 @@ const userSlice=createSlice({
     reducers:{
         setUserData:(state,action)=>{
           state.userData=action.payload
+        },
+        updateUserCredits:(state,action)=>{
+          if (state.userData && typeof action.payload === "number") {
+            state.userData.credits = action.payload
+          }
         }
     }
 
 })
 
-export const {setUserData}=userSlice.actions
+export const {setUserData, updateUserCredits}=userSlice.actions
 export default userSlice.reducer

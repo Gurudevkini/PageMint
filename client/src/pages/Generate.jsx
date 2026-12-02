@@ -5,6 +5,8 @@ import { motion } from "motion/react"
 import { useState } from 'react'
 import axios from "axios"
 import { serverUrl } from '../App'
+import { useDispatch } from 'react-redux'
+import { updateUserCredits } from '../redux/userSlice'
 
 const PHASES = [
     "Analyzing your idea…",
@@ -15,23 +17,27 @@ const PHASES = [
 ];
 function Generate() {
     const navigate = useNavigate()
+    const dispatch = useDispatch()
     const [prompt, setPrompt] = useState("")
     const [loading, setLoading] = useState(false)
     const [progress, setProgress] = useState(0)
     const [phaseIndex, setPhaseIndex] = useState(0)
     const [error,setError]=useState("")
     const handleGenerateWebsite = async () => {
+        if (!prompt.trim() || loading) return
+        setError("")
         setLoading(true)
         try {
             const result = await axios.post(`${serverUrl}/api/website/generate`, { prompt }, { withCredentials: true })
-            console.log(result)
+            if (typeof result.data?.remainingCredits === "number") {
+                dispatch(updateUserCredits(result.data.remainingCredits))
+            }
             setProgress(100)
             setLoading(false)
             navigate(`/editor/${result.data.websiteId}`)
         } catch (error) {
             setLoading(false)
             setError(error?.response?.data?.message || "Something went wrong")
-            console.log(error)
         }
     }
 

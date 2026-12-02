@@ -1,7 +1,59 @@
-import { generateResponse } from "../config/openRouter.js";
+import mongoose from "mongoose";
+import { AiServiceError, generateResponse } from "../config/openRouter.js";
 import User from "../models/user.model.js";
 import Website from "../models/website.model.js";
 import extractJson from "../utils/extractJson.js";
+
+const GENERATION_CREDIT_COST = 50;
+const UPDATE_CREDIT_COST = 25;
+
+function validateAiWebsitePayload(parsed) {
+    if (!parsed || typeof parsed !== "object" || typeof parsed.code !== "string") {
+        return null;
+    }
+    const code = parsed.code.trim();
+    if (!code || !/<html|<!doctype|<body|<div|<main|<section/i.test(code)) {
+        return null;
+    }
+    const message =
+        typeof parsed.message === "string" && parsed.message.trim()
+            ? parsed.message.trim()
+            : "Website updated successfully.";
+    return { message, code };
+}
+
+async function requestValidatedWebsiteFromAi(prompt) {
+    let raw = await generateResponse(prompt);
+    let validated = validateAiWebsitePayload(await extractJson(raw));
+
+    if (!validated) {
+        raw = await generateResponse(`${prompt}\n\nRETURN ONLY RAW JSON.`);
+        validated = validateAiWebsitePayload(await extractJson(raw));
+    }
+
+    if (!validated) {
+        console.warn("AI returned invalid website JSON payload");
+        throw new AiServiceError("AI returned an invalid response. Please try again.", 502);
+    }
+
+    return validated;
+}
+
+async function reserveCredits(userId, amount) {
+    return User.findOneAndUpdate(
+        { _id: userId, credits: { $gte: amount } },
+        { $inc: { credits: -amount } },
+        { new: true }
+    );
+}
+
+async function restoreCredits(userId, amount) {
+    return User.findByIdAndUpdate(
+        userId,
+        { $inc: { credits: amount } },
+        { new: true }
+    );
+}
 
 const masterPrompt = `
 YOU ARE A PRINCIPAL FRONTEND ARCHITECT
@@ -153,110 +205,134 @@ ABSOLUTE RULES
 
 
 export const generateWebsite = async (req, res) => {
+    const cleanPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (!cleanPrompt) {
+        return res.status(400).json({ message: "prompt is required" });
+    }
+
+    let reservedUser = null;
+    let creditsCommitted = false;
+    let creditsRefunded = false;
+
+    const refundReservedOnce = async () => {
+        if (reservedUser && !creditsCommitted && !creditsRefunded) {
+            creditsRefunded = true;
+            await restoreCredits(req.user._id, GENERATION_CREDIT_COST).catch((refundErr) => {
+                console.error("Failed to restore reserved generation credits:", refundErr);
+            });
+        }
+    };
+
     try {
-        const { prompt } = req.body
-        if (!prompt) {
-            return res.status(400).json({ message: "prompt is required" })
-        }
-        const user = await User.findById(req.user._id)
-
-        if (!user) {
-            return res.status(400).json({ message: "user not found" })
-        }
-        if (user.credits < 50) {
-            return res.status(400).json({ message: "you have not enough credits to generate a webiste" })
-        }
-
-        const finalPrompt = masterPrompt.replace("USER_PROMPT", prompt)
-        let raw = ""
-        let parsed = null
-        for (let i = 0; i < 2 && !parsed; i++) {
-            raw = await generateResponse(finalPrompt)
-            parsed = await extractJson(raw)
-
-            if (!parsed) {
-                raw = await generateResponse(finalPrompt + "\n\nRETURN ONLY RAW JSON.")
-                parsed = await extractJson(raw)
+        reservedUser = await reserveCredits(req.user._id, GENERATION_CREDIT_COST);
+        if (!reservedUser) {
+            const existingUser = await User.findById(req.user._id).select("credits");
+            if (!existingUser) {
+                return res.status(404).json({ message: "user not found" });
             }
-
+            return res.status(400).json({ message: "You do not have enough credits to generate a website" });
         }
 
-        if (!parsed || !parsed.code) {
-            console.log("ai returned invalid response", raw)
-            return res.status(400).json({ message: "ai returned invalid response" })
-        }
+        const finalPrompt = masterPrompt.replace("{USER_PROMPT}", () => cleanPrompt);
+        const validated = await requestValidatedWebsiteFromAi(finalPrompt);
 
         const website = await Website.create({
-            user: user._id,
-            title: prompt.slice(0, 60),
-            latestCode: parsed.code,
+            user: reservedUser._id,
+            title: cleanPrompt.slice(0, 60),
+            latestCode: validated.code,
             conversation: [
                 {
                     role: "user",
-                    content: prompt
+                    content: cleanPrompt
                 },
                 {
                     role: "ai",
-                    content: parsed.message
+                    content: validated.message
                 }
-                
             ]
-        })
+        });
 
-        user.credits = user.credits - 50
-        await user.save()
+        creditsCommitted = true;
 
         return res.status(201).json({
             websiteId: website._id,
-            remainingCredits: user.credits
-        })
-
+            remainingCredits: reservedUser.credits
+        });
     } catch (error) {
-        return res.status(500).json({ message: `generate website error ${error}` })
+        await refundReservedOnce();
+        const statusCode = error?.statusCode || 500;
+        console.error("Generate website error:", error?.message || error);
+        return res.status(statusCode).json({
+            message: statusCode >= 500 && !(error instanceof AiServiceError)
+                ? "Failed to generate website"
+                : error.message
+        });
     }
-}
+};
 
 
 export const getWebsiteById = async (req, res) => {
     try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid website ID" });
+        }
+
         const website = await Website.findOne({
             _id: req.params.id,
             user: req.user._id
-        })
+        });
 
         if (!website) {
-            return res.status(400).json({ message: "website not found" })
+            return res.status(404).json({ message: "website not found" });
         }
-        return res.status(200).json(website)
+        return res.status(200).json(website);
     } catch (error) {
-        return res.status(500).json({ message: `get website by id error ${error}` })
+        console.error("Get website by id error:", error);
+        return res.status(500).json({ message: "Failed to fetch website" });
     }
-}
+};
 
 
 export const changes = async (req, res) => {
-    try {
-        const { prompt } = req.body
-        if (!prompt) {
-            return res.status(400).json({ message: "prompt is required" })
-        }
+    const cleanPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (!cleanPrompt) {
+        return res.status(400).json({ message: "prompt is required" });
+    }
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ message: "Invalid website ID" });
+    }
+
+    let reservedUser = null;
+    let creditsCommitted = false;
+    let creditsRefunded = false;
+
+    const refundReservedOnce = async () => {
+        if (reservedUser && !creditsCommitted && !creditsRefunded) {
+            creditsRefunded = true;
+            await restoreCredits(req.user._id, UPDATE_CREDIT_COST).catch((refundErr) => {
+                console.error("Failed to restore reserved update credits:", refundErr);
+            });
+        }
+    };
+
+    try {
         const website = await Website.findOne({
             _id: req.params.id,
             user: req.user._id
-        })
+        });
 
         if (!website) {
-            return res.status(400).json({ message: "website not found" })
+            return res.status(404).json({ message: "website not found" });
         }
 
-        const user = await User.findById(req.user._id)
-
-        if (!user) {
-            return res.status(400).json({ message: "user not found" })
-        }
-        if (user.credits < 25) {
-            return res.status(400).json({ message: "you have not enough credits to generate a webiste" })
+        reservedUser = await reserveCredits(req.user._id, UPDATE_CREDIT_COST);
+        if (!reservedUser) {
+            const existingUser = await User.findById(req.user._id).select("credits");
+            if (!existingUser) {
+                return res.status(404).json({ message: "user not found" });
+            }
+            return res.status(400).json({ message: "You do not have enough credits to update a website" });
         }
 
         const updatePrompt = `
@@ -266,56 +342,56 @@ CURRENT CODE:
 ${website.latestCode}
 
 USER REQUEST:
-${prompt}
+${cleanPrompt}
 
 RETURN RAW JSON ONLY:
 {
   "message": "Short confirmation",
   "code": "<UPDATED FULL HTML>"
 }
-`
-        let raw = ""
-        let parsed = null
-        for (let i = 0; i < 2 && !parsed; i++) {
-            raw = await generateResponse(updatePrompt)
-            parsed = await extractJson(raw)
+`;
 
-            if (!parsed) {
-                raw = await generateResponse(updatePrompt + "\n\nRETURN ONLY RAW JSON.")
-                parsed = await extractJson(raw)
-            }
+        const validated = await requestValidatedWebsiteFromAi(updatePrompt);
 
+        const updatedWebsite = await Website.findOneAndUpdate(
+            { _id: req.params.id, user: req.user._id },
+            {
+                $push: {
+                    conversation: {
+                        $each: [
+                            { role: "user", content: cleanPrompt },
+                            { role: "ai", content: validated.message }
+                        ]
+                    }
+                },
+                $set: { latestCode: validated.code }
+            },
+            { new: true }
+        );
+
+        if (!updatedWebsite) {
+            await refundReservedOnce();
+            return res.status(404).json({ message: "website not found" });
         }
 
-        if (!parsed || !parsed.code) {
-            console.log("ai returned invalid response", raw)
-            return res.status(400).json({ message: "ai returned invalid response" })
-        }
-
-
-        website.conversation.push(
-            { role: "user", content: prompt },
-            { role: "ai", content: parsed.message },
-        )
-
-        website.latestCode = parsed.code
-
-        await website.save()
-        user.credits = user.credits - 25
-        await user.save()
+        creditsCommitted = true;
 
         return res.status(200).json({
-            message:parsed.message,
-            code:parsed.code,
-            remainingCredits: user.credits
-        })
-
-
+            message: validated.message,
+            code: validated.code,
+            remainingCredits: reservedUser.credits
+        });
     } catch (error) {
-        console.log(error)
- return res.status(500).json({ message: `update website error ${error}` })
+        await refundReservedOnce();
+        const statusCode = error?.statusCode || 500;
+        console.error("Update website error:", error?.message || error);
+        return res.status(statusCode).json({
+            message: statusCode >= 500 && !(error instanceof AiServiceError)
+                ? "Failed to update website"
+                : error.message
+        });
     }
-}
+};
 
 
 

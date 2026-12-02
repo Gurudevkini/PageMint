@@ -1,21 +1,29 @@
 const extractJson = async (text) => {
-    if (!text) {
-        return
+    if (typeof text !== "string" || !text.trim()) {
+        return null;
     }
-    const cleaned = text.
-         replace(/```json/gi, "")
+
+    const cleaned = text
+        .replace(/```json/gi, "")
         .replace(/```/g, "")
         .trim();
 
-        const firstBrace=cleaned.indexOf('{')
-        const closeBrace=cleaned.lastIndexOf('}')
-        if(firstBrace===-1 || closeBrace==-1)return null
-        const jsonString=cleaned.slice(firstBrace,closeBrace+1)
-        try {
-            return JSON.parse(jsonString)
-        } catch {
-            return null
-        }
+    const firstBrace = cleaned.indexOf("{");
+    const closeBrace = cleaned.lastIndexOf("}");
+    if (firstBrace === -1 || closeBrace === -1 || closeBrace < firstBrace) {
+        return null;
+    }
 
-}
-export default extractJson
+    const jsonString = cleaned.slice(firstBrace, closeBrace + 1);
+    try {
+        const parsed = JSON.parse(jsonString);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            return null;
+        }
+        return parsed;
+    } catch {
+        return null;
+    }
+};
+
+export default extractJson;

@@ -7,12 +7,16 @@ import { useState } from 'react'
 import { ArrowLeft, Code, Code2, MessageCircle, MessageSquare, Monitor, Rocket, Send, X } from 'lucide-react'
 import { useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useDispatch } from 'react-redux'
+import { updateUserCredits } from '../redux/userSlice'
 
 import Editor from '@monaco-editor/react';
 function WebsiteEditor() {
     const { id } = useParams()
+    const dispatch = useDispatch()
     const [website, setWebsite] = useState(null)
     const [error, setError] = useState("")
+    const [updateError, setUpdateError] = useState("")
     const [code, setCode] = useState("")
     const [messages, setMessages] = useState([])
     const [prompt, setPrompt] = useState("")
@@ -30,20 +34,25 @@ function WebsiteEditor() {
         "Finalizing update…",
     ]
     const handleUpdate = async () => {
-        if (!prompt) return
+        const text = prompt.trim()
+        if (!text || updateLoading) return
+        setUpdateError("")
         setUpdateLoading(true)
-        const text = prompt
         setPrompt("")
-        setMessages((m) => [...m, { role: "user", content: prompt }])
+        setMessages((m) => [...m, { role: "user", content: text }])
         try {
             const result = await axios.post(`${serverUrl}/api/website/update/${id}`, { prompt: text }, { withCredentials: true })
-            console.log(result)
             setUpdateLoading(false)
             setMessages((m) => [...m, { role: "ai", content: result.data.message }])
             setCode(result.data.code)
+            if (typeof result.data?.remainingCredits === "number") {
+                dispatch(updateUserCredits(result.data.remainingCredits))
+            }
         } catch (error) {
             setUpdateLoading(false)
-            console.log(error)
+            setMessages((m) => m.slice(0, -1))
+            setPrompt(text)
+            setUpdateError(error?.response?.data?.message || "Failed to update website")
         }
     }
 
@@ -146,6 +155,7 @@ function WebsiteEditor() {
 
                     </div>
                     <div className='p-3 border-t border-white/10'>
+                        {updateError && <p className='text-xs text-red-400 mb-2 px-1'>{updateError}</p>}
                         <div className='flex gap-2'>
                             <input placeholder='Describe Changes...' className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 text-sm outline-none' onChange={(e) => setPrompt(e.target.value)} value={prompt} />
                             <button className='px-4 py-3 rounded-2xl bg-white text-black' disabled={updateLoading} onClick={handleUpdate}><Send size={14} /></button>
@@ -217,6 +227,7 @@ function WebsiteEditor() {
 
                     </div>
                     <div className='p-3 border-t border-white/10'>
+                        {updateError && <p className='text-xs text-red-400 mb-2 px-1'>{updateError}</p>}
                         <div className='flex gap-2'>
                             <input placeholder='Describe Changes...' className='flex-1 resize-none rounded-2xl px-4 py-3 bg-white/5 border border-white/10 text-sm outline-none' onChange={(e) => setPrompt(e.target.value)} value={prompt} />
                             <button className='px-4 py-3 rounded-2xl bg-white text-black' disabled={updateLoading} onClick={handleUpdate}><Send size={14} /></button>
