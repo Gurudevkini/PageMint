@@ -48,10 +48,18 @@ export const googleAuth = async (req, res) => {
             return res.status(401).json({ message: "Invalid or expired Firebase ID token" });
         }
 
-        const email = decodedToken.email;
-        if (!email || decodedToken.email_verified === false) {
+        if (!decodedToken?.uid) {
+            return res.status(401).json({ message: "Invalid Firebase user identity" });
+        }
+
+        if (decodedToken.email && decodedToken.email_verified === false) {
             return res.status(401).json({ message: "Verified email is required" });
         }
+
+        const email =
+            decodedToken.email ||
+            decodedToken.firebase?.identities?.email?.[0] ||
+            `${decodedToken.uid}@no-email.google.com`;
 
         if (!process.env.JWT_SECRET) {
             console.error("JWT_SECRET environment variable is missing");
